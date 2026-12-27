@@ -12,7 +12,7 @@ This project documents the entire journey, creative process, technical breakdown
 - **Technology**: Claude + Hyperframes + Claude Code.
 - **Objective**: Break down complex mechanical engineering concepts into clear, visually captivating AI-generated video segments.
 
-## 🚀 Future Vision & Roadmap
+##  Future Vision & Roadmap
 
 - **Phase 1**: Perfecting the Car Pistons Explained video script and rendering pipeline.
 - **Phase 2**: Analyzing viewer engagement, retention, and viral metrics.
@@ -24,6 +24,4 @@ This project documents the entire journey, creative process, technical breakdown
 - `scripts/`: Video scripts, narration voiceovers, and prompting sequences.
 - `docs/`: Mechanical notes, research on engine strokes, and storyboard designs.
 
----
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
