@@ -1,0 +1,8 @@
+Tu coche se mueve gracias a miles de explosiones por minuto.
+Todo ocurre en un ciclo perfecto de cuatro pasos.
+Paso uno, admisión: la válvula se abre y el pistón baja aspirando aire y gasolina.
+Paso dos, compresión: las válvulas se cierran y el pistón sube apretando la mezcla.
+Paso tres, explosión: la bujía suelta una chispa a más de dos mil grados y todo estalla empujando el pistón.
+Paso cuatro, escape: se abre la válvula de salida y el pistón expulsa los gases quemados.
+Este ciclo se repite tres mil veces por minuto para mover las ruedas de tu vehículo.
+Comenta la palabra MOTOR y te enseño cómo funciona el motor eléctrico.

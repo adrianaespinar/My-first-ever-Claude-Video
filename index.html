@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Motor 4 Tiempos - HyperFrames</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@700;900&display=swap');
+
+        :root {
+            --bg: #0B0F19;
+            --grid: #1E293B;
+            --neon-blue: #38BDF8;
+            --fire-orange: #F97316;
+            --red: #EF4444;
+            --green: #22C55E;
+            --black: #0F172A;
+            --white: #FFFFFF;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 1080px;
+            height: 1920px;
+            overflow: hidden;
+            background-color: var(--bg);
+            font-family: 'Inter', sans-serif;
+        }
+
+        #canvas {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Grid Background */
+        .grid {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(to right, var(--grid) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+            background-size: 80px 80px;
+            opacity: 0.3;
+            z-index: -1;
+        }
+
+        /* Safe Zones (Visual Reference during dev, hidden in render) */
+        .safe-zone {
+            display: none;
+            position: absolute;
+            border: 2px dashed rgba(255,255,255,0.1);
+            pointer-events: none;
+        }
+        .safe-top { top: 0; height: 220px; width: 100%; }
+        .safe-bottom { bottom: 0; height: 420px; width: 100%; }
+        .safe-sides { left: 60px; right: 60px; height: 100%; }
+
+        /* SVG Container */
+        #svg-container {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Subtitles */
+        #subtitles {
+            position: absolute;
+            top: 100px; /* Inside top safe zone but visible */
+            width: 960px; /* 1080 - 120 */
+            text-align: center;
+            font-size: 48px;
+            text-transform: uppercase;
+            color: var(--white);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+            z-index: 100;
+        }
+
+        .word {
+            padding: 5px 15px;
+            border-radius: 10px;
+        }
+
+        .highlight-green { background-color: var(--green); color: var(--black); }
+        .highlight-yellow { background-color: #FACC15; color: var(--black); }
+
+        /* HUD elements */
+        #hud {
+            position: absolute;
+            bottom: 450px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            z-index: 50;
+        }
+
+        .card {
+            background: var(--black);
+            border: 4px solid var(--neon-blue);
+            padding: 20px 40px;
+            border-radius: 20px;
+            color: var(--neon-blue);
+            font-size: 54px;
+            font-weight: 900;
+            box-shadow: 0 0 30px rgba(56, 189, 248, 0.3);
+            display: none;
+        }
+
+        /* RPM Counter */
+        #rpm-container {
+            position: absolute;
+            bottom: 550px;
+            right: 100px;
+            color: var(--white);
+            text-align: right;
+            display: none;
+        }
+        #rpm-value { font-size: 80px; font-weight: 900; color: var(--neon-blue); }
+        #rpm-label { font-size: 30px; }
+
+        /* Stickman */
+        #stickman-container {
+            position: absolute;
+            bottom: 450px;
+            left: 150px;
+            width: 200px;
+            height: 300px;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas" data-composition-id="main" data-width="1080" data-height="1920" data-duration="48">
+        <div class="grid" style="isolation: isolate;"></div>
+
+        <div id="subtitles"></div>
+
+        <div id="svg-container">
+            <svg id="main-svg" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid meet">
+                <!-- Defs for gradients, filters, etc -->
+                <defs>
+                    <filter id="glow">
+                        <feGaussianBlur stdDeviation="5" result="blur" />
+                        <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                    </filter>
+                </defs>
+
+                <!-- Scene 1: Car Silhouette -->
+                <g id="car-group">
+                    <!-- Ground reflection -->
+                    <ellipse cx="540" cy="1150" rx="450" ry="20" fill="rgba(56, 189, 248, 0.1)" />
+
+                    <!-- Car Body - McLaren Senna GTR style -->
+                    <g id="car-body">
+                        <!-- Main shape -->
+                        <path d="M150,1100 L200,1050 L350,1030 L600,1030 L850,1060 L950,1100 L950,1130 L150,1130 Z" fill="#0F172A" stroke="var(--neon-blue)" stroke-width="6" />
+                        <!-- Cockpit -->
+                        <path d="M400,1030 L450,980 L650,980 L750,1030 Z" fill="#1E293B" stroke="var(--neon-blue)" stroke-width="4" />
+                        <!-- Wing -->
+                        <path d="M850,1030 L860,950 L980,950 L970,1030" fill="none" stroke="var(--neon-blue)" stroke-width="6" />
+                        <line x1="870" y1="950" x2="960" y2="950" stroke="var(--neon-blue)" stroke-width="12" />
+                        <!-- Wheels -->
+                        <circle id="wheel-front" cx="300" cy="1120" r="50" fill="var(--black)" stroke="var(--neon-blue)" stroke-width="4" />
+                        <circle id="wheel-back" cx="800" cy="1120" r="50" fill="var(--black)" stroke="var(--neon-blue)" stroke-width="4" />
+                        <!-- Spokes for rotation animation -->
+                        <g id="spokes-front"><line x1="300" y1="1070" x2="300" y2="1170" stroke="var(--neon-blue)" stroke-width="4" /><line x1="250" y1="1120" x2="350" y2="1120" stroke="var(--neon-blue)" stroke-width="4" /></g>
+                        <g id="spokes-back"><line x1="800" y1="1070" x2="800" y2="1170" stroke="var(--neon-blue)" stroke-width="4" /><line x1="750" y1="1120" x2="850" y2="1120" stroke="var(--neon-blue)" stroke-width="4" /></g>
+                    </g>
+
+                    <!-- X-Ray Engine View (Visible during hook) -->
+                    <g id="xray-engine" opacity="0">
+                        <rect x="650" y="1040" width="150" height="80" rx="10" fill="none" stroke="var(--fire-orange)" stroke-width="4" stroke-dasharray="5,5" />
+                        <circle cx="725" cy="1080" r="20" fill="none" stroke="var(--fire-orange)" stroke-width="2" />
+                        <path d="M700,1080 L750,1080 M725,1060 L725,1100" stroke="var(--fire-orange)" stroke-width="2" />
+                    </g>
+                </g>
+
+                <!-- Scene 2: Detailed Cylinder -->
+                <g id="cylinder-group" opacity="0" transform="translate(540, 960) scale(1.5)">
+                    <!-- Cylinder Wall -->
+                    <path d="M-150, -300 L-150, 300 L150, 300 L150, -300" fill="none" stroke="var(--white)" stroke-width="8" />
+
+                    <!-- Intake Valve (Left) -->
+                    <g id="valve-intake">
+                        <rect x="-110" y="-350" width="20" height="100" fill="var(--white)" />
+                        <path d="M-130, -260 L-70, -260 L-90, -280 L-110, -280 Z" fill="var(--white)" />
+                    </g>
+
+                    <!-- Exhaust Valve (Right) -->
+                    <g id="valve-exhaust">
+                        <rect x="90" y="-350" width="20" height="100" fill="var(--white)" />
+                        <path d="M70, -260 L130, -260 L110, -280 L90, -280 Z" fill="var(--white)" />
+                    </g>
+
+                    <!-- Spark Plug -->
+                    <g id="spark-plug">
+                        <rect x="-15" y="-380" width="30" height="80" fill="#475569" stroke="var(--white)" stroke-width="2" />
+                        <path id="spark" d="M-10, -300 L10, -300" stroke="var(--white)" stroke-width="4" opacity="0" />
+                    </g>
+
+                    <!-- Piston -->
+                    <g id="piston-system">
+                        <g id="piston">
+                            <rect x="-140" y="0" width="280" height="200" rx="10" fill="var(--neon-blue)" stroke="var(--black)" stroke-width="4" />
+                            <!-- Piston Rings -->
+                            <line x1="-140" y1="40" x2="140" y2="40" stroke="var(--black)" stroke-width="2" />
+                            <line x1="-140" y1="80" x2="140" y2="80" stroke="var(--black)" stroke-width="2" />
+                        </g>
+                        <!-- Connecting Rod -->
+                        <line id="conn-rod" x1="0" y1="180" x2="0" y2="450" stroke="var(--white)" stroke-width="20" stroke-linecap="round" />
+                        <!-- Crankshaft -->
+                        <circle id="crank" cx="0" cy="600" r="100" fill="none" stroke="var(--white)" stroke-width="8" stroke-dasharray="10,10" />
+                        <circle id="crank-pin" cx="0" cy="450" r="30" fill="var(--white)" />
+                    </g>
+
+                    <!-- Particles / Gases -->
+                    <g id="particles-intake"></g>
+                    <g id="particles-compression"></g>
+                    <g id="explosion-flash" opacity="0">
+                        <circle cx="0" cy="-100" r="140" fill="var(--fire-orange)" />
+                        <path d="M-50,-100 L50,-100 M0,-150 L0,-50" stroke="var(--white)" stroke-width="10" />
+                    </g>
+                    <g id="particles-exhaust"></g>
+                </g>
+
+                <!-- Stickman -->
+                <g id="stickman" transform="translate(200, 1500)">
+                    <!-- Head -->
+                    <circle id="stick-head" cx="0" cy="0" r="40" fill="var(--white)" stroke="var(--black)" stroke-width="4" />
+                    <!-- Eyes -->
+                    <circle cx="-15" cy="-5" r="4" fill="var(--black)" />
+                    <circle cx="15" cy="-5" r="4" fill="var(--black)" />
+                    <!-- Body -->
+                    <path d="M0,40 L0,150" stroke="var(--white)" stroke-width="8" stroke-linecap="round" />
+                    <!-- Arms -->
+                    <path id="stick-arm-l" d="M0,60 L-60,100" stroke="var(--white)" stroke-width="8" stroke-linecap="round" />
+                    <path id="stick-arm-r" d="M0,60 L60,100" stroke="var(--white)" stroke-width="8" stroke-linecap="round" />
+                    <!-- Legs -->
+                    <path d="M0,150 L-40,230" stroke="var(--white)" stroke-width="8" stroke-linecap="round" />
+                    <path d="M0,150 L40,230" stroke="var(--white)" stroke-width="8" stroke-linecap="round" />
+                </g>
+            </svg>
+        </div>
+
+        <div id="hud">
+            <div class="card" id="scene-card">1. ADMISIÓN</div>
+        </div>
+
+        <div id="rpm-container">
+            <div id="rpm-value">0</div>
+            <div id="rpm-label">RPM</div>
+        </div>
+    </div>
+
+    <script src="scene.js"></script>
+</body>
+</html>

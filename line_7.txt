@@ -1,0 +1,1 @@
+Este ciclo se repite tres mil veces por minuto para mover las ruedas de tu vehículo.
