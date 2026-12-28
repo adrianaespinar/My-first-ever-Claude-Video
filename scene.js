@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 const tl = gsap.timeline({ paused: true });
 window.__timelines = { main: tl };
@@ -14,47 +17,82 @@ const renderer = new THREE.WebGLRenderer({
 });
 renderer.setSize(1080, 1920);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.2;
-renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ReinhardToneMapping;
+renderer.toneMappingExposure = 1.5;
+
+// Post Processing
+const renderScene = new RenderPass(scene, camera);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(1080, 1920), 1.5, 0.4, 0.85);
+bloomPass.threshold = 0.2;
+bloomPass.strength = 0.5;
+bloomPass.radius = 0.5;
+
+const composer = new EffectComposer(renderer);
+composer.addPass(renderScene);
+composer.addPass(bloomPass);
 
 // Lighting
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
 scene.add(ambientLight);
 
-const spotLight = new THREE.SpotLight(0xffffff, 10);
-spotLight.position.set(5, 10, 5);
-spotLight.castShadow = true;
+const spotLight = new THREE.SpotLight(0xffffff, 20);
+spotLight.position.set(10, 20, 10);
 scene.add(spotLight);
 
-const rimLight = new THREE.PointLight(0x38BDF8, 5);
-rimLight.position.set(-5, 2, -5);
-scene.add(rimLight);
+const blueLight = new THREE.PointLight(0x38BDF8, 10);
+blueLight.position.set(-5, 5, 5);
+scene.add(blueLight);
 
 // Car Model
 let car;
 const loader = new GLTFLoader();
 loader.load('assets/ferrari.glb', (gltf) => {
     car = gltf.scene;
-    car.scale.set(1.5, 1.5, 1.5);
+    car.traverse(child => {
+        if (child.isMesh) {
+            child.material.envMapIntensity = 2;
+            child.castShadow = true;
+            child.receiveShadow = true;
+        }
+    });
+    car.scale.setScalar(1.5);
     car.rotation.y = Math.PI / 2;
-    car.position.y = -1;
+    car.position.set(-15, -1, 0);
     scene.add(car);
-
-    // Initial hidden state
-    car.position.x = -10;
 });
 
-// Deterministic random
-let _seed = 123;
-function seededRandom() {
-    _seed = (_seed * 16807) % 2147483647;
-    return (_seed - 1) / 2147483646;
-}
+// 3D Cylinder System
+const cylinderGroup = new THREE.Group();
+scene.add(cylinderGroup);
+cylinderGroup.visible = false;
 
-// Subtitles data
+const cylinderGeom = new THREE.CylinderGeometry(2, 2, 6, 32, 1, true);
+const cylinderMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.2,
+    side: THREE.DoubleSide,
+    roughness: 0.1,
+    metalness: 0.5
+});
+const cylinder = new THREE.Mesh(cylinderGeom, cylinderMat);
+cylinderGroup.add(cylinder);
+
+const pistonGeom = new THREE.CylinderGeometry(1.9, 1.9, 1.5, 32);
+const pistonMat = new THREE.MeshStandardMaterial({ color: 0x38BDF8, metalness: 0.8, roughness: 0.2 });
+const piston = new THREE.Mesh(pistonGeom, pistonMat);
+cylinderGroup.add(piston);
+
+const sparkGeom = new THREE.SphereGeometry(0.1);
+const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const spark = new THREE.Mesh(sparkGeom, sparkMat);
+spark.position.y = 2.8;
+cylinderGroup.add(spark);
+spark.visible = false;
+
+// Subtitles
 const subtitles = [
-    { start: 0, text: "Tu coche se mueve gracias a miles de <span class='word highlight-yellow'>EXPLOSIONES</span> por minuto." },
+    { start: 0, text: "Tu coche se mueve gracias a miles de <span class='word highlight-yellow'>EXPLOSIONES</span> por minute." },
     { start: 3.5, text: "Todo ocurre en un <span class='word highlight-green'>CICLO</span> perfecto de cuatro pasos." },
     { start: 7.0, text: "Paso uno, <span class='word highlight-green'>ADMISIÓN</span>: la válvula se abre y el pistón baja." },
     { start: 10.0, text: "Aspirando <span class='word highlight-yellow'>AIRE</span> y gasolina." },
@@ -77,88 +115,71 @@ subtitles.forEach((sub, i) => {
     }
 });
 
-// SCENE 0: 3D Car Entry
-camera.position.set(0, 2, 8);
-tl.to(camera.position, { z: 5, duration: 3.5, ease: "sine.inOut" }, 0);
+// Animations Timeline
+camera.position.set(0, 2, 10);
 
+// Scene 0: Car Drive-in
+tl.to(camera.position, { z: 6, duration: 3.5, ease: "power1.inOut" }, 0);
 tl.to({}, {
-    duration: 3.5,
-    onUpdate: () => {
-        if (car) {
-            car.position.x = gsap.utils.interpolate(-10, 0, tl.progress() * (3.5 / 48)); // Rough estimation
-            car.rotation.y = Math.PI / 2 + Math.sin(Date.now() * 0.001) * 0.1;
-        }
-    }
-}, 0);
-
-// Use a real update proxy for GSAP to Three.js
-const threeProxy = { progress: 0 };
-tl.to(threeProxy, {
-    progress: 1,
-    duration: 48,
-    ease: "none",
+    duration: 7,
     onUpdate: () => {
         const time = tl.time();
-
         if (car) {
-            // SCENE 0 & 1 (0-7s)
-            if (time < 7) {
-                car.position.x = gsap.utils.interpolate(-10, 0, Math.min(time / 2, 1));
-                car.rotation.y = Math.PI / 2 + Math.sin(time) * 0.05;
-                if (time > 3.5) {
-                    car.scale.setScalar(1.5 + (time - 3.5) * 0.5);
-                    car.position.z = (time - 3.5) * 2;
-                    car.position.y = -1 - (time - 3.5);
-                }
-            } else if (time >= 32) {
-                // Return of car
-                car.position.x = 0;
-                car.position.y = -1;
-                car.position.z = 0;
-                car.scale.setScalar(1.5);
-                car.rotation.y += 0.05;
+            if (time < 3.5) {
+                car.position.x = gsap.utils.interpolate(-15, 0, time / 3.5);
+                car.rotation.y = Math.PI / 2 + Math.sin(time * 2) * 0.05;
+            } else if (time < 7) {
+                car.scale.setScalar(1.5 + (time - 3.5) * 2);
+                car.position.z = (time - 3.5) * 5;
+                car.position.y = -1 - (time - 3.5) * 2;
+                car.rotation.y += 0.01;
             } else {
-                // Hide car during cylinder zoom
-                car.position.y = -20;
+                car.visible = false;
             }
         }
-
-        renderer.render(scene, camera);
     }
 }, 0);
 
-// SCENE 1-5: Cylinder animations (Keeping existing SVG logic but improving it)
-tl.to("#car-group", { opacity: 0, duration: 1 }, 3.5);
-tl.to("#cylinder-group", { opacity: 1, scale: 1.5, duration: 1 }, 3.5);
+// Scene 2-5: 3D Cylinder
+tl.set({}, { onComplete: () => { cylinderGroup.visible = true; car && (car.visible = false); }}, 7);
+tl.to(camera.position, { x: 0, y: 0, z: 12, duration: 1 }, 7);
 
-// ... rest of cylinder animations from original scene.js ...
-// (I will merge them carefully)
-
+// Admisión
 tl.set("#scene-card", { display: "block", innerHTML: "1. ADMISIÓN" }, 7.0);
-tl.to("#valve-intake", { y: 40, duration: 0.5 }, 7.5);
-tl.to("#piston-system", {
-    y: 300,
-    duration: 3,
-    ease: "power1.inOut"
-}, 7.5);
+tl.to(piston.position, { y: -2, duration: 3, ease: "power1.inOut" }, 7.5);
 
-tl.to("#valve-intake", { y: 0, duration: 0.5 }, 12.0);
+// Compresión
 tl.set("#scene-card", { innerHTML: "2. COMPRESIÓN" }, 13.0);
-tl.to("#piston-system", { y: 0, duration: 4, ease: "power1.inOut" }, 13.5);
-tl.to("#cylinder-group", { x: "+=2", yoyo: true, repeat: 20, duration: 0.1 }, 15);
+tl.to(piston.position, { y: 2, duration: 4, ease: "power1.inOut" }, 13.5);
 
+// Explosión
 tl.set("#scene-card", { innerHTML: "3. EXPLOSIÓN", borderColor: "#EF4444", color: "#EF4444" }, 19.0);
-tl.to("#spark", { opacity: 1, duration: 0.1, repeat: 3, yoyo: true }, 19.5);
-tl.to("#explosion-flash", { opacity: 1, scale: 1.2, duration: 0.2 }, 19.6);
-tl.to("#explosion-flash", { opacity: 0, duration: 0.5 }, 20.0);
-tl.to("#piston-system", { y: 400, duration: 1, ease: "bounce.out" }, 19.7);
+tl.to(spark, { visible: true, duration: 0.1 }, 19.5);
+tl.to(bloomPass, { strength: 4, radius: 1, duration: 0.1 }, 19.5);
+tl.to(piston.position, { y: -2.5, duration: 0.5, ease: "bounce.out" }, 19.6);
+tl.to(bloomPass, { strength: 0.5, radius: 0.5, duration: 1 }, 20.0);
+tl.to(spark, { visible: false, duration: 0.1 }, 20.0);
 
+// Escape
 tl.set("#scene-card", { innerHTML: "4. ESCAPE", borderColor: "#38BDF8", color: "#38BDF8" }, 26.0);
-tl.to("#valve-exhaust", { y: 40, duration: 0.5 }, 26.5);
-tl.to("#piston-system", { y: 0, duration: 3, ease: "power1.inOut" }, 27.0);
-tl.to("#valve-exhaust", { y: 0, duration: 0.5 }, 31.0);
+tl.to(piston.position, { y: 2, duration: 3, ease: "power1.inOut" }, 27.0);
 
-tl.to("#cylinder-group", { opacity: 0, duration: 1 }, 32.0);
+// Return
+tl.set({}, { onComplete: () => { cylinderGroup.visible = false; car && (car.visible = true); }}, 32);
+tl.to(camera.position, { x: 0, y: 2, z: 6, duration: 1 }, 32);
+tl.to({}, {
+    duration: 16,
+    onUpdate: () => {
+        if (car && tl.time() >= 32) {
+            car.visible = true;
+            car.position.set(0, -1, 0);
+            car.scale.setScalar(1.5);
+            car.rotation.y += 0.05;
+        }
+    }
+}, 32);
+
+// UI elements
 tl.set("#scene-card", { display: "none" }, 32.0);
 tl.set("#rpm-container", { display: "block" }, 33.0);
 tl.to("#rpm-value", {
@@ -184,11 +205,9 @@ for(let i=0; i<=word.length; i++) {
     tl.set("#scene-card", { innerHTML: word.substring(0, i) + (i < word.length ? "_" : " ✅") }, 40.5 + i*0.4);
 }
 
-// Animation loop for Three.js
+// Loop
 function animate() {
     requestAnimationFrame(animate);
-    if (!tl.isActive()) {
-        renderer.render(scene, camera);
-    }
+    composer.render();
 }
 animate();
